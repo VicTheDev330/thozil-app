@@ -32,9 +32,9 @@ export function sanitizeIdSegment(raw: string, maxLen = 48): string {
 }
 
 export function buildConversationId(jobId: string, hirerId: string, workerId: string): string {
-  const safeJob = sanitizeIdSegment(jobId, 44);
-  const safeHirer = sanitizeIdSegment(hirerId, 38);
-  const safeWorker = sanitizeIdSegment(workerId, 38);
+  const safeJob = sanitizeIdSegment(jobId, 40);
+  const safeHirer = sanitizeIdSegment(hirerId, 40);
+  const safeWorker = sanitizeIdSegment(workerId, 40);
   return `conv_${safeJob}_${safeHirer}_${safeWorker}`;
 }
 
@@ -343,13 +343,21 @@ export const chatService = {
     jobTitle: string;
     hirer: { uid: string; name: string; profileImage: string };
     worker: { uid: string; name: string; profileImage: string };
+    existingConversations?: ChatConversation[];
   }): Promise<ChatConversation> {
     if (params.hirer.uid === params.worker.uid) {
       throw new Error('Cannot start a conversation with the same account');
     }
 
-    const safeJobId = sanitizeIdSegment(params.jobId, 44);
+    const safeJobId = sanitizeIdSegment(params.jobId, 40);
     const convId = buildConversationId(safeJobId, params.hirer.uid, params.worker.uid);
+    const existingFromList = params.existingConversations?.find(
+      (c) => c.conversationId === convId
+    );
+    if (existingFromList) {
+      return existingFromList;
+    }
+
     const path = `conversations/${convId}`;
     const convRef = doc(db, 'conversations', convId);
 
@@ -381,6 +389,15 @@ export const chatService = {
       await setDoc(convRef, newConv);
       return newConv;
     } catch (error) {
+      // Handle race condition if the other participant created it simultaneously
+      try {
+        const retrySnap = await getDoc(convRef);
+        if (retrySnap.exists()) {
+          return retrySnap.data() as ChatConversation;
+        }
+      } catch {
+        // Fall through to structured error handler
+      }
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   },

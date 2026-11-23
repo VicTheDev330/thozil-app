@@ -127,6 +127,8 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [intentToResolve, setIntentToResolve] = useState<ChatLaunchIntent | null>(null);
   const [creatingConv, setCreatingConv] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [optimisticConv, setOptimisticConv] = useState<ChatConversation | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -138,16 +140,26 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
     }
   }, [firebaseUser, chatProfile, currentAppUser]);
 
+  const mergedConversations = useMemo(() => {
+    if (
+      optimisticConv &&
+      !conversations.some((c) => c.conversationId === optimisticConv.conversationId)
+    ) {
+      return [optimisticConv, ...conversations];
+    }
+    return conversations;
+  }, [conversations, optimisticConv]);
+
   const activeConversation: ChatConversation | null = useMemo(() => {
     if (!selectedConvId) return null;
-    return conversations.find((c) => c.conversationId === selectedConvId) || null;
-  }, [conversations, selectedConvId]);
+    return mergedConversations.find((c) => c.conversationId === selectedConvId) || null;
+  }, [mergedConversations, selectedConvId]);
 
   const filteredConversations = useMemo(() => {
     if (!firebaseUser) return [];
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter((conv) => {
+    if (!q) return mergedConversations;
+    return mergedConversations.filter((conv) => {
       const otherName =
         conv.hirerId === firebaseUser.uid ? conv.workerName : conv.hirerName;
       return (
@@ -156,7 +168,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
         conv.lastMessage.toLowerCase().includes(q)
       );
     });
-  }, [conversations, firebaseUser, searchQuery]);
+  }, [mergedConversations, firebaseUser, searchQuery]);
 
   // Opposite-role verified users for starting conversations
   const partnerCandidates = useMemo(() => {
@@ -175,6 +187,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
     if (!chatProfile) return;
     setCreatingConv(true);
     setSendError(null);
+    setModalError(null);
     try {
       const isMeHirer = chatProfile.role === 'hirer';
       const hirer = isMeHirer
@@ -189,12 +202,22 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
         jobTitle,
         hirer,
         worker,
+        existingConversations: conversations,
       });
+      setOptimisticConv(conv);
       setSelectedConvId(conv.conversationId);
       setShowNewChatModal(false);
       setIntentToResolve(null);
     } catch (err) {
-      setSendError(err instanceof Error ? err.message : 'Unable to start conversation');
+      let friendly = err instanceof Error ? err.message : 'Unable to start conversation';
+      try {
+        const parsed = JSON.parse(friendly) as { error?: string };
+        if (parsed?.error) friendly = parsed.error;
+      } catch {
+        // plain text error
+      }
+      setSendError(friendly);
+      setModalError(friendly);
     } finally {
       setCreatingConv(false);
     }
@@ -261,9 +284,14 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
     return () => unsub();
   }, [firebaseUser, selectedConvId]);
 
-  // Auto-mark incoming unread messages as read when conversation is open
+  // Auto-mark incoming unread messages as read when conversation is persisted & open
   useEffect(() => {
     if (!firebaseUser || !activeConversation) return;
+    const isPersisted = conversations.some(
+      (c) => c.conversationId === activeConversation.conversationId
+    );
+    if (!isPersisted) return;
+
     const isHirer = firebaseUser.uid === activeConversation.hirerId;
     const unreadCounter = isHirer
       ? activeConversation.unreadByHirer
@@ -283,7 +311,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
           // silently handled via handleFirestoreError logs
         });
     }
-  }, [firebaseUser, activeConversation, messages]);
+  }, [firebaseUser, activeConversation, conversations, messages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -562,6 +590,20 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
         </div>
       )}
 
+      {sendError && !activeConversation && (
+        <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-800 flex items-center justify-between gap-2">
+          <span>{sendError}</span>
+          <button
+            type="button"
+            onClick={() => setSendError(null)}
+            aria-label={t(lang, 'close')}
+            className="text-red-700 hover:text-red-900 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* WhatsApp-Style Split Chat Container */}
       <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-12rem)] min-h-[500px] max-h-[760px]">
         {/* LEFT PANEL: Conversations List */}
@@ -596,6 +638,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                   type="button"
                   onClick={() => {
                     setIntentToResolve(null);
+                    setModalError(null);
                     setShowNewChatModal(true);
                   }}
                   title={t(lang, 'chat.newChatBtn')}
@@ -651,6 +694,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                   type="button"
                   onClick={() => {
                     setIntentToResolve(null);
+                    setModalError(null);
                     setShowNewChatModal(true);
                   }}
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 inline-flex items-center gap-1.5 cursor-pointer"
@@ -935,6 +979,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                 onClick={() => {
                   setShowNewChatModal(false);
                   setIntentToResolve(null);
+                  setModalError(null);
                 }}
                 aria-label={t(lang, 'close')}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
@@ -942,6 +987,13 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-800 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                <span className="break-words">{modalError}</span>
+              </div>
+            )}
 
             {partnerCandidates.length === 0 ? (
               <div className="rounded-xl bg-sky-50 border border-sky-200 p-4 space-y-2 text-xs text-sky-950">
@@ -991,9 +1043,10 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
                         onClick={() =>
                           void startConversationWithPartner(partner, jobId, jobTitle)
                         }
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 disabled:opacity-50 shrink-0 cursor-pointer"
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 disabled:opacity-50 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
-                        {t(lang, 'chat.linkAndStartChat')}
+                        {creatingConv && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <span>{t(lang, 'chat.linkAndStartChat')}</span>
                       </button>
                     </div>
                   );

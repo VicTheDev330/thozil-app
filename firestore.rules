@@ -222,7 +222,9 @@ service cloud.firestore {
     // 2. Verified Directory Profiles (Non-PII Chat Discovery)
     // -----------------------------------------------------------------------
     match /directory_profiles/{userId} {
-      allow get: if isValidId(userId) && isVerifiedUser() && isValidRole(existing().role);
+      allow get: if isValidId(userId)
+        && isVerifiedUser()
+        && (resource == null || isValidRole(existing().role));
       allow list: if isVerifiedUser() && isValidRole(existing().role);
       allow create: if isValidId(userId)
         && isOwner(userId)
@@ -272,7 +274,10 @@ service cloud.firestore {
     match /applications/{applicationId} {
       allow get: if isValidId(applicationId)
         && isVerifiedUser()
-        && request.auth.uid in existing().participants;
+        && (
+          (resource == null && applicationId.matches('^app_[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$'))
+          || (resource != null && request.auth.uid in existing().participants)
+        );
       allow list: if isVerifiedUser()
         && request.auth.uid in existing().participants;
       allow create: if isVerifiedUser()
@@ -308,7 +313,16 @@ service cloud.firestore {
     match /conversations/{conversationId} {
       allow get: if isValidId(conversationId)
         && isVerifiedUser()
-        && request.auth.uid in existing().participants;
+        && (
+          (
+            resource == null
+            && (
+              conversationId.matches('^conv_[a-zA-Z0-9_\\-]+_' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')
+              || conversationId.matches('^conv_[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')
+            )
+          )
+          || (resource != null && request.auth.uid in existing().participants)
+        );
       allow list: if isVerifiedUser()
         && request.auth.uid in existing().participants;
 
