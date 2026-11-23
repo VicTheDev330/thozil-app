@@ -1,0 +1,6 @@
+{
+  "name": "Thozhil — Kerala Direct Labour & Skilled Hire",
+  "description": "Mobile-first daily-wage and skilled labour hiring platform for Kerala with 6-language static translation, fair-wage transparency, bilingual work confirmations, and verified worker ratings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

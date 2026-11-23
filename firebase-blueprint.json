@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only Firebase user profile storing contact phone and location for verified Thozhil messaging.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["hirer", "worker"]
+        },
+        "profileImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "role", "profileImage", "phone", "location", "createdAt", "updatedAt"]
+    },
+    "DirectoryProfile": {
+      "title": "DirectoryProfile",
+      "description": "Verified non-PII chat directory profile (no phone/email) allowing authenticated hirers and workers to discover each other.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["hirer", "worker"]
+        },
+        "profileImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "skills": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "role", "profileImage", "location", "skills", "updatedAt"]
+    },
+    "FirestoreJob": {
+      "title": "FirestoreJob",
+      "description": "Verified hirer job posting synced to Firestore for cross-session worker discovery and chat linking.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hirerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hirerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hirerImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "skillKey": {
+          "type": "string",
+          "enum": ["mason", "painter", "plumber", "electrician", "coconut_climber", "farmhand", "helper"]
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "siteArea": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dailyWage": {
+          "type": "integer"
+        },
+        "workDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "accepted", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["jobId", "hirerUid", "hirerName", "hirerImage", "skillKey", "district", "siteArea", "dailyWage", "workDate", "status", "createdAt", "updatedAt"]
+    },
+    "FirestoreApplication": {
+      "title": "FirestoreApplication",
+      "description": "Verified worker job application linking a worker UID and hirer UID for a shared job.",
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hirerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "workerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "workerImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "workerLocation": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "skillKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "jobDistrict": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dailyWage": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["applied", "accepted", "rejected", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["applicationId", "jobId", "hirerUid", "workerUid", "participants", "workerName", "workerImage", "workerLocation", "skillKey", "jobDistrict", "dailyWage", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Unique conversation thread between a specific hirer UID and worker UID for a given jobId.",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "hirerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hirerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hirerImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "workerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "workerImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "lastSenderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "unreadByHirer": {
+          "type": "integer"
+        },
+        "unreadByWorker": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["conversationId", "participants", "hirerId", "workerId", "hirerName", "hirerImage", "workerName", "workerImage", "jobId", "jobTitle", "lastMessage", "lastSenderId", "lastMessageAt", "unreadByHirer", "unreadByWorker", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text message inside a verified hirer-worker conversation.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isRead": {
+          "type": "boolean"
+        }
+      },
+      "required": ["messageId", "conversationId", "senderId", "receiverId", "participants", "senderName", "senderImage", "text", "createdAt", "readAt", "isRead"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only full Firebase user profile containing contact phone and location."
+    },
+    "/directory_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryProfile" },
+      "description": "Non-PII verified user profile directory for starting authenticated conversations."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/FirestoreJob" },
+      "description": "Verified hirer job postings synced to Firestore for cross-session worker discovery."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/FirestoreApplication" },
+      "description": "Verified worker job applications linked to Firestore jobs."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Participant-restricted job conversations keyed deterministically as conv_{jobId}_{hirerId}_{workerId}."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time messages belonging strictly to the parent conversation participants."
+    }
+  }
+}

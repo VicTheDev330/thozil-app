@@ -1,0 +1,428 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Global Primitives
+    // -----------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRole(role) {
+      return role in ['hirer', 'worker'];
+    }
+
+    // -----------------------------------------------------------------------
+    // Validation Blueprints
+    // -----------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'role', 'profileImage', 'phone', 'location', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'role', 'profileImage', 'phone', 'location', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role is string && isValidRole(data.role)
+        && data.profileImage is string && data.profileImage.size() <= 500
+        && data.phone is string && data.phone.size() <= 20
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDirectoryProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'role', 'profileImage', 'location', 'skills', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'role', 'profileImage', 'location', 'skills', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role is string && isValidRole(data.role)
+        && data.profileImage is string && data.profileImage.size() <= 500
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.skills is string && data.skills.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFirestoreJob(data) {
+      return data.keys().hasAll([
+          'jobId', 'hirerUid', 'hirerName', 'hirerImage', 'skillKey',
+          'district', 'siteArea', 'dailyWage', 'workDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'hirerUid', 'hirerName', 'hirerImage', 'skillKey',
+          'district', 'siteArea', 'dailyWage', 'workDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.jobId)
+        && isValidId(data.hirerUid)
+        && data.hirerName is string && data.hirerName.size() >= 1 && data.hirerName.size() <= 80
+        && data.hirerImage is string && data.hirerImage.size() <= 500
+        && data.skillKey is string
+        && data.skillKey in ['mason', 'painter', 'plumber', 'electrician', 'coconut_climber', 'farmhand', 'helper']
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.siteArea is string && data.siteArea.size() <= 120
+        && data.dailyWage is int && data.dailyWage >= 200 && data.dailyWage <= 50000
+        && data.workDate is string && data.workDate.size() <= 20
+        && data.status is string && data.status in ['open', 'accepted', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFirestoreApplication(data) {
+      return data.keys().hasAll([
+          'applicationId', 'jobId', 'hirerUid', 'workerUid', 'participants',
+          'workerName', 'workerImage', 'workerLocation', 'skillKey',
+          'jobDistrict', 'dailyWage', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicationId', 'jobId', 'hirerUid', 'workerUid', 'participants',
+          'workerName', 'workerImage', 'workerLocation', 'skillKey',
+          'jobDistrict', 'dailyWage', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.applicationId)
+        && data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 64 && data.jobId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.hirerUid)
+        && isValidId(data.workerUid)
+        && data.hirerUid != data.workerUid
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string && data.participants[1] is string
+        && data.participants[0] == data.hirerUid
+        && data.participants[1] == data.workerUid
+        && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 80
+        && data.workerImage is string && data.workerImage.size() <= 500
+        && data.workerLocation is string && data.workerLocation.size() <= 80
+        && data.skillKey is string && data.skillKey.size() >= 1 && data.skillKey.size() <= 40
+        && data.jobDistrict is string && data.jobDistrict.size() >= 1 && data.jobDistrict.size() <= 60
+        && data.dailyWage is int && data.dailyWage >= 200 && data.dailyWage <= 50000
+        && data.status is string && data.status in ['applied', 'accepted', 'rejected', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'conversationId', 'participants', 'hirerId', 'workerId',
+          'hirerName', 'hirerImage', 'workerName', 'workerImage',
+          'jobId', 'jobTitle', 'lastMessage', 'lastSenderId',
+          'lastMessageAt', 'unreadByHirer', 'unreadByWorker', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId', 'participants', 'hirerId', 'workerId',
+          'hirerName', 'hirerImage', 'workerName', 'workerImage',
+          'jobId', 'jobTitle', 'lastMessage', 'lastSenderId',
+          'lastMessageAt', 'unreadByHirer', 'unreadByWorker', 'createdAt'
+        ])
+        && isValidId(data.conversationId)
+        && isValidId(data.hirerId)
+        && isValidId(data.workerId)
+        && data.hirerId != data.workerId
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string && data.participants[1] is string
+        && data.participants[0] == data.hirerId
+        && data.participants[1] == data.workerId
+        && data.hirerName is string && data.hirerName.size() >= 1 && data.hirerName.size() <= 80
+        && data.hirerImage is string && data.hirerImage.size() <= 500
+        && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 80
+        && data.workerImage is string && data.workerImage.size() <= 500
+        && data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 64 && data.jobId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120
+        && data.lastMessage is string && data.lastMessage.size() <= 1000
+        && data.lastSenderId is string && data.lastSenderId.size() <= 128
+        && data.lastMessageAt is timestamp
+        && data.unreadByHirer is int && data.unreadByHirer >= 0
+        && data.unreadByWorker is int && data.unreadByWorker >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'messageId', 'conversationId', 'senderId', 'receiverId', 'participants',
+          'senderName', 'senderImage', 'text', 'createdAt', 'readAt', 'isRead'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'conversationId', 'senderId', 'receiverId', 'participants',
+          'senderName', 'senderImage', 'text', 'createdAt', 'readAt', 'isRead'
+        ])
+        && isValidId(data.messageId)
+        && isValidId(data.conversationId)
+        && isValidId(data.senderId)
+        && isValidId(data.receiverId)
+        && data.senderId != data.receiverId
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string && data.participants[1] is string
+        && data.senderId in data.participants
+        && data.receiverId in data.participants
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderImage is string && data.senderImage.size() <= 500
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp
+        && (data.readAt == null || data.readAt is timestamp)
+        && data.isRead is bool;
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. Private User Profile (Owner-Only PII Isolation)
+    // -----------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'profileImage', 'phone', 'location', 'updatedAt'
+        ])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Verified Directory Profiles (Non-PII Chat Discovery)
+    // -----------------------------------------------------------------------
+    match /directory_profiles/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && isValidRole(existing().role);
+      allow list: if isVerifiedUser() && isValidRole(existing().role);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidDirectoryProfile(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidDirectoryProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'profileImage', 'location', 'skills', 'updatedAt'
+        ])
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Firestore Shared Jobs
+    // -----------------------------------------------------------------------
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && existing().status in ['open', 'accepted', 'completed'];
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidFirestoreJob(incoming())
+        && incoming().jobId == jobId
+        && incoming().hirerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidFirestoreJob(incoming())
+        && existing().hirerUid == request.auth.uid
+        && existing().status != 'completed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().jobId == existing().jobId
+        && incoming().hirerUid == existing().hirerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Firestore Shared Job Applications
+    // -----------------------------------------------------------------------
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId)
+        && isVerifiedUser()
+        && request.auth.uid in existing().participants;
+      allow list: if isVerifiedUser()
+        && request.auth.uid in existing().participants;
+      allow create: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidFirestoreApplication(incoming())
+        && incoming().applicationId == applicationId
+        && incoming().workerUid == request.auth.uid
+        && incoming().status == 'applied'
+        && applicationId == ('app_' + incoming().jobId + '_' + request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.hirerUid == incoming().hirerUid;
+      allow update: if isVerifiedUser()
+        && isValidId(applicationId)
+        && isValidFirestoreApplication(incoming())
+        && existing().hirerUid == request.auth.uid
+        && existing().status != 'completed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().applicationId == existing().applicationId
+        && incoming().jobId == existing().jobId
+        && incoming().hirerUid == existing().hirerUid
+        && incoming().workerUid == existing().workerUid
+        && incoming().participants == existing().participants
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Conversations (Unique per jobId + hirerId + workerId)
+    // -----------------------------------------------------------------------
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId)
+        && isVerifiedUser()
+        && request.auth.uid in existing().participants;
+      allow list: if isVerifiedUser()
+        && request.auth.uid in existing().participants;
+
+      allow create: if isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().conversationId == conversationId
+        && conversationId == ('conv_' + incoming().jobId + '_' + incoming().hirerId + '_' + incoming().workerId)
+        && (request.auth.uid == incoming().hirerId || request.auth.uid == incoming().workerId)
+        && incoming().lastMessage == ''
+        && incoming().lastSenderId == ''
+        && incoming().unreadByHirer == 0
+        && incoming().unreadByWorker == 0
+        && incoming().createdAt == request.time
+        && incoming().lastMessageAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && request.auth.uid in existing().participants
+        && incoming().conversationId == existing().conversationId
+        && incoming().hirerId == existing().hirerId
+        && incoming().workerId == existing().workerId
+        && incoming().participants == existing().participants
+        && incoming().jobId == existing().jobId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Participant sends a message (updates preview, timestamp, and receiver unread count)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessage', 'lastMessageAt', 'lastSenderId', 'unreadByHirer', 'unreadByWorker'
+            ])
+            && incoming().lastMessage.size() >= 1
+            && incoming().lastSenderId == request.auth.uid
+            && incoming().lastMessageAt == request.time
+            && (
+              (
+                request.auth.uid == existing().hirerId
+                && incoming().unreadByWorker == existing().unreadByWorker + 1
+                && incoming().unreadByHirer == existing().unreadByHirer
+              )
+              || (
+                request.auth.uid == existing().workerId
+                && incoming().unreadByHirer == existing().unreadByHirer + 1
+                && incoming().unreadByWorker == existing().unreadByWorker
+              )
+            )
+          )
+          ||
+          // Action 2: Participant marks conversation read (resets their own unread counter to 0)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['unreadByHirer', 'unreadByWorker'])
+            && (
+              (
+                request.auth.uid == existing().hirerId
+                && incoming().unreadByHirer == 0
+                && incoming().unreadByWorker == existing().unreadByWorker
+              )
+              || (
+                request.auth.uid == existing().workerId
+                && incoming().unreadByWorker == 0
+                && incoming().unreadByHirer == existing().unreadByHirer
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // ---------------------------------------------------------------------
+      // 6. Messages Subcollection (Master Gate + Atomicity Guarantee)
+      // ---------------------------------------------------------------------
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && request.auth.uid in existing().participants;
+        allow list: if isVerifiedUser()
+          && request.auth.uid in existing().participants;
+
+        allow create: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && incoming().messageId == messageId
+          && incoming().conversationId == conversationId
+          && incoming().senderId == request.auth.uid
+          && incoming().isRead == false
+          && incoming().readAt == null
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
+          && incoming().receiverId in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
+          && incoming().participants == get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
+          && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.lastSenderId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.lastMessageAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && existing().receiverId == request.auth.uid
+          && existing().isRead == false
+          && incoming().isRead == true
+          && incoming().readAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt'])
+          && incoming().messageId == existing().messageId
+          && incoming().conversationId == existing().conversationId
+          && incoming().senderId == existing().senderId
+          && incoming().receiverId == existing().receiverId
+          && incoming().participants == existing().participants
+          && incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+    }
+  }
+}
