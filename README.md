@@ -564,3 +564,8 @@ Add an appropriate open-source license before allowing external reuse or redistr
   <br/>
   Built with technology for the people of Kerala ❤️
 </p>
+
+
+<img width="1920" height="938" alt="Screenshot (674)" src="https://github.com/user-attachments/assets/5ea13099-aa51-415f-a5b1-3f0f3e0c7cf8" />
+
+<img width="1920" height="1015" alt="Screenshot (676)" src="https://github.com/user-attachments/assets/0a4ebf90-beaa-4c5a-a567-57511664d9a3" />
